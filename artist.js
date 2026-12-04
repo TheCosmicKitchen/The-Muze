@@ -12,7 +12,7 @@
   if (q.has('artist')) q.get('artist') === 'off' ? localStorage.removeItem(ON) : localStorage.setItem(ON, '1');
   if (!localStorage.getItem(ON)) return;
 
-  // swaps: sprite key -> { "#rrggbb": "#rrggbb" }. A sprite's key is its folder and file name, e.g. "img/sushi.png",
+  // swaps: sprite key -> { "#rrggbb": "#rrggbb" }. A sprite's key is its folder and file name, e.g. "hub/sushi.png",
   // so the same swaps apply on the live site and in a local copy.
   let swaps = {};
   try { swaps = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
@@ -160,10 +160,34 @@
 #artist-panel .sp img.strip{object-fit:cover;object-position:left}
 #artist-panel .sp .name{flex:1;font-weight:700;word-break:break-all}
 #artist-panel .sw{display:flex;flex-wrap:wrap;gap:6px}
-#artist-panel label.c{position:relative;width:34px;height:34px;border-radius:7px;border:1.5px solid #1E1B18;cursor:pointer;overflow:hidden}
-#artist-panel label.c i{position:absolute;right:0;bottom:0;width:12px;height:12px;border-top-left-radius:4px;border:1px solid rgba(0,0,0,.4)}
-#artist-panel label.c input{position:absolute;inset:0;opacity:0;cursor:pointer}
+#artist-panel button.c{position:relative;width:34px;height:34px;padding:0;border-radius:7px;border:1.5px solid #1E1B18;overflow:hidden}
+#artist-panel button.c i{position:absolute;right:0;bottom:0;width:12px;height:12px;border-top-left-radius:4px;border:1px solid rgba(0,0,0,.4)}
+#artist-panel button.c.sel{outline:3px solid #2F6FEB;outline-offset:2px}
 #artist-panel .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#artist-panel .ed{margin-top:10px;padding-top:10px;border-top:1px dashed #D9D1C3;display:flex;flex-direction:column;gap:8px}
+#artist-panel .ed .sv{position:relative;height:140px;border-radius:8px;touch-action:none;cursor:crosshair;
+  background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl(var(--h) 100% 50%))}
+#artist-panel .ed .hue{position:relative;height:16px;border-radius:8px;touch-action:none;cursor:ew-resize;
+  background:linear-gradient(to right,#f00,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00)}
+#artist-panel .ed .th{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px #1E1B18,inset 0 0 0 1px rgba(0,0,0,.3);pointer-events:none}
+#artist-panel .ed .hue .th{top:50%}
+#artist-panel .ed .sv:focus-visible,#artist-panel .ed .hue:focus-visible{outline:3px solid #2F6FEB;outline-offset:2px}
+#artist-panel .ed .cmp{display:flex;align-items:center;gap:8px}
+#artist-panel .ed .cmp .pair{display:flex;height:34px;width:86px;border:1.5px solid #1E1B18;border-radius:8px;overflow:hidden;flex:none}
+#artist-panel .ed .cmp .pair span{flex:1}
+#artist-panel .ed .cmp .pair .was{cursor:pointer}
+#artist-panel .ed .cmp small{color:#6B6258;line-height:1.25}
+#artist-panel .ed .fields{display:grid;grid-template-columns:auto repeat(3,1fr);gap:4px 6px;align-items:center}
+#artist-panel .ed .fields b{font-size:11px;color:#6B6258;letter-spacing:.06em}
+#artist-panel .ed input{width:100%;min-width:0;font:13px ui-monospace,monospace;padding:4px 5px;border:1.5px solid #CFC6B6;border-radius:6px;background:#fff;color:#1E1B18}
+#artist-panel .ed input:focus{outline:none;border-color:#2F6FEB}
+#artist-panel .ed input.bad{border-color:#E5484D}
+#artist-panel .ed .hex{grid-column:2/5}
+#artist-panel .ed .pal b{display:block;font-size:11px;color:#6B6258;letter-spacing:.06em;margin-bottom:4px;text-transform:uppercase}
+#artist-panel .ed .chips{display:flex;flex-wrap:wrap;gap:4px}
+#artist-panel .ed .chips button{width:22px;height:22px;padding:0;border-radius:5px;border:1px solid rgba(0,0,0,.35)}
+#artist-panel .ed .chips button:hover{transform:scale(1.15)}
+#artist-panel .ed .chips em{font-size:12px;color:#6B6258}
 .artist-hover{outline:3px dashed #E5484D !important;outline-offset:2px}`;
   const panel = document.createElement('div');
   panel.id = 'artist-panel';
@@ -187,11 +211,11 @@
     const sw = el.querySelector('.sw');
     for (const h of s.palette) {
       const now = map[h] || h;
-      const l = document.createElement('label'); l.className = 'c'; l.title = h + (map[h] ? ' → ' + map[h] : '');
-      l.style.background = now;
-      l.innerHTML = `<i style="background:${h}"></i><input type="color" value="${now}">`;
-      l.querySelector('input').addEventListener('input', e => setSwap(s, h, e.target.value));
-      sw.append(l);
+      const b = document.createElement('button'); b.className = 'c'; b.title = h + (map[h] ? ' → ' + map[h] : '');
+      b.style.background = now; b.setAttribute('aria-label', 'Change ' + h);
+      b.innerHTML = `<i style="background:${h}"></i>`;
+      b.addEventListener('click', () => (picker.isFor(s, h) ? picker.close() : picker.open(el, b, s, h)));
+      sw.append(b);
     }
     el.addEventListener('click', async e => {
       const a = e.target.dataset.a;
@@ -221,10 +245,162 @@
         const t = sprites.get(shown[i]); if (!t || t.key !== s.key) return;
         c.querySelector('img').src = t.out;
         const map = swaps[t.key] || {};
-        c.querySelectorAll('label.c').forEach((l, j) => { const h = t.palette[j]; l.style.background = map[h] || h; l.title = h + (map[h] ? ' → ' + map[h] : ''); });
+        c.querySelectorAll('button.c').forEach((l, j) => { const h = t.palette[j]; l.style.background = map[h] || h; l.title = h + (map[h] ? ' → ' + map[h] : ''); });
       });
     } else drawList();
   }
+
+  // ---- the colour picker: opens under a sprite's swatches when you click one -----------------------------------
+  // A saturation/brightness square and hue bar, hex / RGB / HSL fields, an eyedropper (where the browser has one),
+  // tints and shades of the current colour, recent picks, and every colour used by sprites on this page.
+  const RECENT = 'artist-recent';
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const toRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const toHex = (r, g, b) => hex(...[r, g, b].map(v => clamp(Math.round(v), 0, 255)));
+  function rgb2hsv(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), d = mx - Math.min(r, g, b);
+    const h = !d ? 0 : mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return { h: (h * 60 + 360) % 360, s: mx ? d / mx : 0, v: mx };
+  }
+  function hsv2rgb({ h, s, v }) {
+    const f = n => { const k = (n + h / 60) % 6; return 255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))); };
+    return [f(5), f(3), f(1)];
+  }
+  function rgb2hsl(r, g, b) {
+    const { h, s: sv, v } = rgb2hsv(r, g, b), l = v * (1 - sv / 2);
+    return [Math.round(h), Math.round((l === 0 || l === 1 ? 0 : (v - l) / Math.min(l, 1 - l)) * 100), Math.round(l * 100)];
+  }
+  function hsl2rgb(h, s, l) {
+    s /= 100; l /= 100; const a = s * Math.min(l, 1 - l);
+    const f = n => { const k = (n + h / 30) % 12; return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); };
+    return [f(0), f(8), f(4)];
+  }
+  // a tint/shade ladder: the same hue, lighter and darker, the way pixel artists build ramps
+  const ramp = h => { const [H, S, L] = rgb2hsl(...toRgb(h)); return [...new Set([-36, -24, -12, 12, 24, 36].map(d => toHex(...hsl2rgb(H, S, clamp(L + d, 0, 100)))))].filter(c => c !== h); };
+
+  const picker = (() => {
+    const ed = document.createElement('div'); ed.className = 'ed';
+    ed.innerHTML = `
+      <div class="sv" tabindex="0" role="slider" aria-label="Saturation and brightness"><div class="th"></div></div>
+      <div class="hue" tabindex="0" role="slider" aria-label="Hue" aria-valuemin="0" aria-valuemax="360"><div class="th"></div></div>
+      <div class="cmp"><div class="pair"><span class="was" title="Original: tap to go back to it"></span><span class="now"></span></div>
+        <small>Left: the original. Right: the new colour.</small></div>
+      <div class="fields">
+        <b>HEX</b><input class="hex" data-f="hex" maxlength="7" spellcheck="false" aria-label="Hex">
+        <b>RGB</b><input data-f="r" inputmode="numeric" aria-label="Red"><input data-f="g" inputmode="numeric" aria-label="Green"><input data-f="b" inputmode="numeric" aria-label="Blue">
+        <b>HSL</b><input data-f="H" inputmode="numeric" aria-label="Hue (degrees)"><input data-f="S" inputmode="numeric" aria-label="Saturation (%)"><input data-f="L" inputmode="numeric" aria-label="Lightness (%)">
+      </div>
+      <div class="row" style="margin-top:0"><button data-p="drop" hidden>Eyedropper</button><button data-p="orig">Original</button><button data-p="done">Done</button></div>
+      <div class="pal"><b>Lighter / darker</b><div class="chips" data-c="ramp"></div></div>
+      <div class="pal"><b>Recent</b><div class="chips" data-c="recent"></div></div>
+      <div class="pal"><b>On this page</b><div class="chips" data-c="page"></div></div>`;
+    const $ = q => ed.querySelector(q), sv = $('.sv'), hue = $('.hue'), F = {};
+    ed.querySelectorAll('input').forEach(i => (F[i.dataset.f] = i));
+    if (window.EyeDropper) $('[data-p=drop]').hidden = false;
+    let cur = null, hsv = { h: 0, s: 0, v: 0 }, recentT;
+
+    const now = () => toHex(...hsv2rgb(hsv));
+    function paint(skip) {
+      const h = now(), [r, g, b] = toRgb(h), [H, S, L] = rgb2hsl(r, g, b);
+      sv.style.setProperty('--h', hsv.h);
+      $('.sv .th').style.cssText = `left:${hsv.s * 100}%;top:${(1 - hsv.v) * 100}%;background:${h}`;
+      $('.hue .th').style.cssText = `left:${hsv.h / 3.6}%;background:hsl(${hsv.h} 100% 50%)`;
+      sv.setAttribute('aria-valuetext', `saturation ${Math.round(hsv.s * 100)}%, brightness ${Math.round(hsv.v * 100)}%`);
+      hue.setAttribute('aria-valuenow', Math.round(hsv.h));
+      $('.now').style.background = h;
+      const vals = { hex: h, r, g, b, H, S, L };
+      for (const k in F) if (F[k] !== skip) { F[k].value = vals[k]; F[k].classList.remove('bad'); }
+      chips('ramp', ramp(h));
+    }
+    function chips(which, colours, empty) {
+      const box = $(`[data-c=${which}]`);
+      box.replaceChildren(...colours.map(c => { const b = document.createElement('button'); b.style.background = c; b.title = c; b.dataset.hex = c; return b; }));
+      if (!colours.length && empty) box.innerHTML = `<em>${empty}</em>`;
+    }
+    function remember(h) {
+      let r = []; try { r = JSON.parse(localStorage.getItem(RECENT)) || []; } catch {}
+      r = [h, ...r.filter(x => x !== h)].slice(0, 16);
+      localStorage.setItem(RECENT, JSON.stringify(r)); return r;
+    }
+    const recent = () => { try { return JSON.parse(localStorage.getItem(RECENT)) || []; } catch { return []; } };
+    // apply the colour to the sprite; keepHue stops grey/black from snapping the hue bar back to red
+    function set(h, { from, keepHue, remember: rem } = {}) {
+      const [r, g, b] = toRgb(h), n = rgb2hsv(r, g, b);
+      hsv = keepHue && (!n.s || !n.v) ? { ...n, h: hsv.h } : n;
+      commit(from, rem);
+    }
+    function commit(from, rem = true) {
+      paint(from);
+      setSwap(cur.s, cur.from, now());
+      if (rem) { clearTimeout(recentT); recentT = setTimeout(() => chips('recent', remember(now())), 400); }
+    }
+
+    // dragging on the square and the hue bar (mouse, pen or finger)
+    function drag(el, move) {
+      el.addEventListener('pointerdown', e => {
+        e.preventDefault(); el.focus(); el.setPointerCapture(e.pointerId);
+        const at = ev => { const r = el.getBoundingClientRect(); move(clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1)); commit(null, false); };
+        at(e);
+        const up = () => { el.removeEventListener('pointermove', at); chips('recent', remember(now())); };
+        el.addEventListener('pointermove', at); el.addEventListener('pointerup', up, { once: true }); el.addEventListener('pointercancel', up, { once: true });
+      });
+    }
+    drag(sv, (x, y) => { hsv.s = x; hsv.v = 1 - y; });
+    drag(hue, x => { hsv.h = x * 360; });
+    // arrow keys nudge (Shift for bigger steps)
+    sv.addEventListener('keydown', e => {
+      const d = e.shiftKey ? .1 : .01, k = { ArrowLeft: ['s', -d], ArrowRight: ['s', d], ArrowUp: ['v', d], ArrowDown: ['v', -d] }[e.key];
+      if (!k) return; e.preventDefault(); hsv[k[0]] = clamp(hsv[k[0]] + k[1], 0, 1); commit();
+    });
+    hue.addEventListener('keydown', e => {
+      const d = (e.shiftKey ? 15 : 1) * ({ ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key] || 0);
+      if (!d) return; e.preventDefault(); hsv.h = (hsv.h + d + 360) % 360; commit();
+    });
+
+    // typing: hex takes #abc, abc, #aabbcc or aabbcc; numbers are clamped
+    ed.addEventListener('input', e => {
+      const i = e.target, f = i.dataset.f; if (!f) return;
+      if (f === 'hex') {
+        let v = i.value.trim().replace(/^#?/, '#').toLowerCase();
+        if (/^#[0-9a-f]{3}$/.test(v)) v = '#' + [...v.slice(1)].map(c => c + c).join('');
+        const ok = /^#[0-9a-f]{6}$/.test(v); i.classList.toggle('bad', !ok);
+        if (ok) set(v, { from: i, keepHue: true });
+        return;
+      }
+      const n = k => +F[k].value, ok = /^\d{1,3}$/.test(i.value.trim());
+      i.classList.toggle('bad', !ok); if (!ok) return;
+      if ('rgb'.includes(f)) set(toHex(n('r'), n('g'), n('b')), { from: i, keepHue: true });
+      else set(toHex(...hsl2rgb(clamp(n('H'), 0, 360), clamp(n('S'), 0, 100), clamp(n('L'), 0, 100))), { from: i, keepHue: true });
+    });
+    ed.addEventListener('focusout', e => { if (e.target.matches('input')) paint(); });   // tidy up half-typed values
+    ed.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); if (e.key === 'Escape') close(); });
+
+    ed.addEventListener('click', async e => {
+      const t = e.target;
+      if (t.dataset.hex) return set(t.dataset.hex);
+      if (t.classList.contains('was') || t.dataset.p === 'orig') return set(cur.from, { remember: false });
+      if (t.dataset.p === 'done') return close();
+      if (t.dataset.p === 'drop') {
+        try { const { sRGBHex } = await new EyeDropper().open(); set(sRGBHex.length === 7 ? sRGBHex.toLowerCase() : toHex(...sRGBHex.match(/\d+/g).map(Number))); } catch {}
+      }
+    });
+
+    function open(cardEl, btn, s, from) {
+      close();
+      cur = { s, from, btn };
+      btn.classList.add('sel'); cardEl.append(ed);
+      $('.was').style.background = from;
+      set((swaps[s.key] || {})[from] || from, { remember: false });
+      chips('recent', recent(), 'Colours you pick show up here.');
+      const all = new Set(); for (const t of sprites.values()) if (t.data) t.palette.forEach(c => all.add(c));
+      chips('page', [...all].slice(0, 64));
+      ed.scrollIntoView({ block: 'nearest' });
+    }
+    function close() { if (!cur) return; cur.btn.classList.remove('sel'); ed.remove(); cur = null; }
+    const isFor = (s, from) => !!cur && cur.s.key === s.key && cur.from === from && ed.isConnected;
+    return { open, close, isFor };
+  })();
 
   panel.addEventListener('click', async e => {
     const a = e.target.dataset.a; if (!a) return;
